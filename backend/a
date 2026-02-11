@@ -1,0 +1,134 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+const cors = require('cors');
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+const app = express();
+
+// Middleware
+app.use(express.json());
+app.use(cors({ origin: '*' })); // للتطوير فقط - في الإنتاج حدد المصادر المسموحة
+
+// التحقق من المتغيرات البيئية المهمة
+if (!process.env.JWT_SECRET) {
+  console.error('Error: JWT_SECRET is not defined in .env file');
+  process.exit(1);
+}
+
+if (!process.env.MONGO_URI) {
+  console.error('Error: MONGO_URI is not defined in .env file');
+  process.exit(1);
+}
+
+if (!process.env.PORT) {
+  console.error('Error: PORT is not defined in .env file');
+  process.exit(1);
+}
+
+// MongoDB Connection
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => console.log('MongoDB connected successfully'))
+  .catch((err) => {
+    console.error('MongoDB connection error:', err);
+    process.exit(1);
+  });
+
+// User Schema
+const userSchema = new mongoose.Schema({
+  employeeCode: { type: String, unique: true, required: true },
+  password: { type: String, required: true },
+  role: { type: String, enum: ['admin', 'hr', 'employee'], required: true },
+});
+
+const User = mongoose.model('User', userSchema);
+
+// Register Route
+app.post('/api/register', async (req, res) => {
+  try {
+    const { employeeCode, password, role } = req.body;
+
+    if (!employeeCode || !password || !role) {
+      return res.status(400).json({ message: 'Missing required fields' });
+    }
+
+    const existingUser = await User.findOne({ employeeCode });
+    if (existingUser) {
+      return res.status(400).json({ message: 'Employee code already exists' });
+    }
+
+    const hashedPw = await bcrypt.hash(password, 10);
+    const user = new User({ employeeCode, password: hashedPw, role });
+    await user.save();
+
+    res.status(201).json({ message: 'User registered successfully' });
+  } catch (error) {
+    console.error('Register error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Login Route
+app.post('/api/login', async (req, res) => {
+  try {
+    const { employeeCode, password } = req.body;
+
+    console.log('Login attempt:', { employeeCode, password: password ? '***' : 'missing' });
+
+    if (!employeeCode || !password) {
+      return res.status(400).json({ message: 'Missing employeeCode or password' });
+    }
+
+    const user = await User.findOne({ employeeCode });
+    console.log('User found:', user ? 'Yes' : 'No');
+
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const match = await bcrypt.compare(password, user.password);
+    console.log('Password match:', match);
+
+    if (!match) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign(
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.json({ token, role: user.role });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Protected Dashboard Route (example)
+app.get('/api/dashboard', (req, res) => {
+  const token = req.headers.authorization?.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    res.json({ message: `Welcome ${decoded.role}!`, user: decoded });
+  } catch (err) {
+    console.error('Token verification error:', err.message);
+    res.status(401).json({ message: 'Invalid token' });
+  }
+});
+
+// Start Server
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
