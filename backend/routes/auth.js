@@ -90,7 +90,7 @@ const isAdminOrHRorArchive = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────
-// Middleware: المستخدم نفسه فقط (معدل ليدعم /profile بدون :id)
+// Middleware: المستخدم نفسه فقط
 // ─────────────────────────────────────────────
 const isSelf = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -100,13 +100,9 @@ const isSelf = async (req, res, next) => {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    // لو الروت فيه :id (مثل /users/:id) → قارن الـ IDs
-    if (req.params.id) {
-      if (decoded.id !== req.params.id) {
-        return res.status(403).json({ message: 'غير مصرح - يمكنك تعديل بياناتك أنت فقط' });
-      }
+    if (req.params.id && decoded.id !== req.params.id) {
+      return res.status(403).json({ message: 'غير مصرح - يمكنك تعديل بياناتك أنت فقط' });
     }
-    // لو الروت بدون :id (مثل /profile) → كفاية إن التوكن صالح
     req.user = decoded;
     next();
   } catch (err) {
@@ -116,7 +112,7 @@ const isSelf = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────
-// POST /api/auth/register → أدمن أو HR أو Archive فقط
+// POST /api/auth/register
 // ─────────────────────────────────────────────
 router.post('/register', isAdminOrHRorArchive, async (req, res) => {
   try {
@@ -157,7 +153,6 @@ router.post('/register', isAdminOrHRorArchive, async (req, res) => {
       return res.status(400).json({ message: 'الدور غير صالح' });
     }
 
-    // ─── حماية أمنية: منع HR و Archive من إنشاء حساب أدمن ───────
     const requester = await User.findById(req.currentUser.id).select('role');
     if ((requester.role === 'hr' || requester.role === 'archive') && role === 'admin') {
       return res.status(403).json({ message: 'غير مصرح لـ HR أو أرشيف بإنشاء حساب أدمن' });
@@ -241,7 +236,7 @@ router.post('/register', isAdminOrHRorArchive, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────
-// PUT /api/auth/profile → تعديل الملف الشخصي للمستخدم نفسه فقط
+// PUT /api/auth/profile
 // ─────────────────────────────────────────────
 router.put(
   '/profile',
@@ -376,7 +371,7 @@ router.post('/login', async (req, res) => {
 });
 
 // ─────────────────────────────────────────────
-// GET /api/auth/users → أدمن أو HR أو Archive
+// GET /api/auth/users
 // ─────────────────────────────────────────────
 router.get('/users', isAdminOrHRorArchive, async (req, res) => {
   try {
@@ -417,7 +412,7 @@ router.get('/users/me', async (req, res) => {
 });
 
 // ─────────────────────────────────────────────
-// GET /api/auth/users/:id → أدمن أو HR أو Archive
+// GET /api/auth/users/:id
 // ─────────────────────────────────────────────
 router.get('/users/:id', isAdminOrHRorArchive, async (req, res) => {
   try {
@@ -595,9 +590,9 @@ router.put(
 );
 
 // ─────────────────────────────────────────────
-// DELETE /api/auth/users/:id → أدمن أو HR أو Archive
+// DELETE /api/auth/users/:id  ← تم تغييره إلى isAdmin فقط
 // ─────────────────────────────────────────────
-router.delete('/users/:id', isAdminOrHRorArchive, async (req, res) => {
+router.delete('/users/:id', isAdmin, async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) {

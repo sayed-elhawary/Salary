@@ -12,28 +12,23 @@ import AttendanceLive from './components/AttendanceLive';
 import ManageDevices from './components/ManageDevices';
 import Profile from './components/Profile';
 import Archive from './components/Archive';
-import RequestLeave from './components/RequestLeave';     // ← جديد
-import ManageLeaves from './components/ManageLeaves';     // ← جديد
+import RequestLeave from './components/RequestLeave';
+import ManageLeaves from './components/ManageLeaves';
+import InsuranceManagement from './components/InsuranceManagement';   // ← الصفحة الجديدة
 import Navbar from './components/Navbar';
 
-// Protected Route – مع تسجيل أخطاء للتشخيص
+// Protected Route
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
-  if (!token) {
-    console.log('[ProtectedRoute] لا يوجد توكن → إعادة توجيه إلى /');
-    return <Navigate to="/" replace />;
-  }
+  if (!token) return <Navigate to="/" replace />;
   try {
     const decoded = jwtDecode(token);
     if (decoded.exp * 1000 < Date.now()) {
-      console.log('[ProtectedRoute] التوكن منتهي → حذف وإعادة توجيه');
       localStorage.removeItem('token');
       return <Navigate to="/" replace />;
     }
-    console.log('[ProtectedRoute] توكن صالح – ID:', decoded.id, 'Role:', decoded.role);
     return children;
   } catch (err) {
-    console.error('[ProtectedRoute] خطأ في فك التوكن:', err.message);
     localStorage.removeItem('token');
     return <Navigate to="/" replace />;
   }
@@ -45,13 +40,8 @@ const AdminRoute = ({ children }) => {
   if (!token) return <Navigate to="/" replace />;
   try {
     const decoded = jwtDecode(token);
-    if (decoded.role !== 'admin') {
-      console.log('[AdminRoute] ليس أدمن');
-      return <Navigate to="/dashboard" replace />;
-    }
-    return children;
+    return decoded.role === 'admin' ? children : <Navigate to="/dashboard" replace />;
   } catch (err) {
-    console.error('[AdminRoute] خطأ:', err);
     return <Navigate to="/" replace />;
   }
 };
@@ -62,13 +52,8 @@ const AdminOrHRRoute = ({ children }) => {
   if (!token) return <Navigate to="/" replace />;
   try {
     const decoded = jwtDecode(token);
-    if (decoded.role !== 'admin' && decoded.role !== 'hr') {
-      console.log('[AdminOrHRRoute] ليس أدمن ولا HR');
-      return <Navigate to="/dashboard" replace />;
-    }
-    return children;
+    return ['admin', 'hr'].includes(decoded.role) ? children : <Navigate to="/dashboard" replace />;
   } catch (err) {
-    console.error('[AdminOrHRRoute] خطأ:', err);
     return <Navigate to="/" replace />;
   }
 };
@@ -79,18 +64,27 @@ const AdminOrArchiveRoute = ({ children }) => {
   if (!token) return <Navigate to="/" replace />;
   try {
     const decoded = jwtDecode(token);
-    if (decoded.role !== 'admin' && decoded.role !== 'archive') {
-      console.log('[AdminOrArchiveRoute] ليس أدمن ولا أرشيف');
-      return <Navigate to="/dashboard" replace />;
-    }
-    return children;
+    return ['admin', 'archive'].includes(decoded.role) ? children : <Navigate to="/dashboard" replace />;
   } catch (err) {
-    console.error('[AdminOrArchiveRoute] خطأ:', err);
     return <Navigate to="/" replace />;
   }
 };
 
-// Layout مع Navbar و Footer
+// **جديد** → Admin أو hrInsurance
+const AdminOrHRInsuranceRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  if (!token) return <Navigate to="/" replace />;
+  try {
+    const decoded = jwtDecode(token);
+    return ['admin', 'hrInsurance'].includes(decoded.role) 
+      ? children 
+      : <Navigate to="/dashboard" replace />;
+  } catch (err) {
+    return <Navigate to="/" replace />;
+  }
+};
+
+// Layout
 const AppLayout = ({ children }) => (
   <div className="min-h-screen flex flex-col bg-gray-950 text-gray-100">
     <Navbar />
@@ -107,145 +101,73 @@ function App() {
   return (
     <Router>
       <Routes>
-
-        {/* تسجيل الدخول */}
         <Route path="/" element={<Login />} />
 
-        {/* الملف الشخصي – متاح للجميع بعد تسجيل الدخول */}
         <Route
           path="/profile"
-          element={
-            <ProtectedRoute>
-              <AppLayout>
-                <Profile />
-              </AppLayout>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>}
         />
 
-        {/* إنشاء حساب HR – Admin فقط */}
         <Route
           path="/register-hr"
-          element={
-            <ProtectedRoute>
-              <AdminRoute>
-                <AppLayout>
-                  <RegisterHR />
-                </AppLayout>
-              </AdminRoute>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AdminRoute><AppLayout><RegisterHR /></AppLayout></AdminRoute></ProtectedRoute>}
         />
 
-        {/* إنشاء شيفت – Admin أو HR */}
         <Route
           path="/create-shift"
-          element={
-            <ProtectedRoute>
-              <AdminOrHRRoute>
-                <AppLayout>
-                  <CreateShift />
-                </AppLayout>
-              </AdminOrHRRoute>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AdminOrHRRoute><AppLayout><CreateShift /></AppLayout></AdminOrHRRoute></ProtectedRoute>}
         />
 
-        {/* إنشاء موظف – Admin أو HR */}
         <Route
           path="/create-employee"
-          element={
-            <ProtectedRoute>
-              <AdminOrHRRoute>
-                <AppLayout>
-                  <CreateEmployee />
-                </AppLayout>
-              </AdminOrHRRoute>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AdminOrHRRoute><AppLayout><CreateEmployee /></AppLayout></AdminOrHRRoute></ProtectedRoute>}
         />
 
-        {/* الحضور المباشر – متاح للجميع بعد تسجيل الدخول */}
         <Route
           path="/attendance-live"
-          element={
-            <ProtectedRoute>
-              <AppLayout>
-                <AttendanceLive />
-              </AppLayout>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AppLayout><AttendanceLive /></AppLayout></ProtectedRoute>}
         />
 
-        {/* إدارة الأجهزة – Admin فقط */}
         <Route
           path="/manage-devices"
-          element={
-            <ProtectedRoute>
-              <AdminRoute>
-                <AppLayout>
-                  <ManageDevices />
-                </AppLayout>
-              </AdminRoute>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AdminRoute><AppLayout><ManageDevices /></AppLayout></AdminRoute></ProtectedRoute>}
         />
 
-        {/* الأرشيف – Admin أو Archive */}
         <Route
           path="/archive"
-          element={
-            <ProtectedRoute>
-              <AdminOrArchiveRoute>
-                <AppLayout>
-                  <Archive />
-                </AppLayout>
-              </AdminOrArchiveRoute>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AdminOrArchiveRoute><AppLayout><Archive /></AppLayout></AdminOrArchiveRoute></ProtectedRoute>}
         />
 
-        {/* الداشبورد الرئيسي – متاح للجميع بعد تسجيل الدخول */}
         <Route
           path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <AppLayout>
-                <Dashboard />
-              </AppLayout>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AppLayout><Dashboard /></AppLayout></ProtectedRoute>}
         />
 
-        {/* طلب إجازة – متاح للموظفين العاديين (employee) وغيرهم */}
         <Route
           path="/request-leave"
-          element={
-            <ProtectedRoute>
-              <AppLayout>
-                <RequestLeave />
-              </AppLayout>
-            </ProtectedRoute>
-          }
+          element={<ProtectedRoute><AppLayout><RequestLeave /></AppLayout></ProtectedRoute>}
         />
 
-        {/* إدارة طلبات الإجازات – HR أو Admin فقط */}
         <Route
           path="/manage-leaves"
+          element={<ProtectedRoute><AdminOrHRRoute><AppLayout><ManageLeaves /></AppLayout></AdminOrHRRoute></ProtectedRoute>}
+        />
+
+        {/* الصفحة الجديدة - التأمينات */}
+        <Route
+          path="/insurance"
           element={
             <ProtectedRoute>
-              <AdminOrHRRoute>
+              <AdminOrHRInsuranceRoute>
                 <AppLayout>
-                  <ManageLeaves />
+                  <InsuranceManagement />
                 </AppLayout>
-              </AdminOrHRRoute>
+              </AdminOrHRInsuranceRoute>
             </ProtectedRoute>
           }
         />
 
-        {/* أي مسار غير معروف → رجوع لتسجيل الدخول */}
         <Route path="*" element={<Navigate to="/" replace />} />
-
       </Routes>
     </Router>
   );

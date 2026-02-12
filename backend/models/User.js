@@ -4,6 +4,9 @@
 // أضفنا indexes مناسبة لتحسين البحث عن الموظفين النشطين/غير النشطين
 // أضفنا virtual لعرض حالة الموظف (نشط/مستقيل/معلق)
 // أصلحنا مشكلة التكرار في الـ indexes
+// ────────────────────────────────────────────────
+// تم تعديل حقل role ليشمل الدور الجديد: 'hrInsurance'
+// ────────────────────────────────────────────────
 
 const mongoose = require('mongoose');
 
@@ -54,7 +57,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'hr', 'employee', 'archive'],
+      enum: ['admin', 'hr', 'employee', 'archive', 'hrInsurance'],
       required: [true, 'الدور مطلوب'],
       default: 'employee',
     },

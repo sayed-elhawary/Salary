@@ -67,6 +67,8 @@ app.use('/api/devices', require('./routes/device'));
 app.use('/api/archive', require('./routes/archive'));
 const leaveRoutes = require('./routes/leaves');
 app.use('/api/leaves', leaveRoutes);
+
+app.use('/api/insurance', require('./routes/insurance'));
 // Root route
 app.get('/', (req, res) => {
   res.json({
